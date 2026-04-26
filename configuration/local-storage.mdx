@@ -1,0 +1,164 @@
+---
+title: 'How Ferretería La Tuerca stores data locally'
+description: 'Learn how the app uses browser localStorage to persist product, movement, purchase, and sales data with offline-first capabilities.'
+---
+
+The app stores product, movement, purchase, and sales data directly in the browser's `localStorage`. Only user management communicates with the remote Laravel API — everything else lives locally in the browser. This means the inventory system works without a network connection once you are logged in, but data does not automatically sync across different browsers or devices.
+
+<Warning>
+  `localStorage` is scoped to a single browser on a single device. Data you create in Chrome on one computer is not visible in Firefox or on another machine. If you need multi-device access, the data must be migrated to a backend.
+</Warning>
+
+## localStorage keys
+
+The app reads and writes six keys in `localStorage`.
+
+### `currentUser`
+
+Stores the authenticated user as a JSON object. Written after a successful login (either via the API or the local fallback) and read on every dashboard page to verify the session.
+
+```json
+{
+  "id": 1,
+  "name": "Admin",
+  "email": "admin@latuerca.com",
+  "role": "admin"
+}
+```
+
+Removing this key logs the user out immediately — all protected routes redirect to `/` when `currentUser` is absent.
+
+### `users`
+
+An array of user objects used as a fallback when the remote API is unreachable. During login, if the API request fails or returns no match, the app searches this array for a matching email and password.
+
+```json
+[
+  { "id": 1, "name": "Admin", "email": "admin@latuerca.com", "password": "...", "role": "admin" }
+]
+```
+
+### `products`
+
+An array of `Product` objects representing your current inventory. Written whenever a product is created, updated, or deleted, and also updated automatically when movements, purchases, or sales affect stock levels.
+
+```typescript
+interface Product {
+  id: string
+  name: string
+  category: string
+  stock: number
+  price: number
+  minStock: number
+}
+```
+
+The inventory page highlights any product whose `stock` falls below `minStock` in red.
+
+### `movements`
+
+An array of `Movement` objects recording every stock entry and exit. Each movement references the product it affected and adjusts the product's `stock` value in `products` when saved.
+
+```typescript
+interface Movement {
+  id: string
+  productId: string
+  productName: string
+  type: 'entrada' | 'salida'
+  quantity: number
+  date: string   // ISO 8601 timestamp
+  reason: string
+}
+```
+
+### `purchases`
+
+An array of purchase orders. Each order has a `status` of `"pendiente"` or `"completada"`. Marking an order as completed increases the `stock` of each referenced product in `products`.
+
+```typescript
+interface Purchase {
+  id: string
+  supplier: string
+  products: {
+    productId: string
+    productName: string
+    quantity: number
+    price: number
+  }[]
+  total: number
+  date: string   // ISO 8601 timestamp
+  status: 'pendiente' | 'completada'
+}
+```
+
+### `sales`
+
+An array of completed sales. When a sale is saved, the app validates that enough stock is available before writing to `localStorage`, then decrements the `stock` of each sold product.
+
+```typescript
+interface Sale {
+  id: string
+  customer: string
+  products: {
+    productId: string
+    productName: string
+    quantity: number
+    price: number
+  }[]
+  total: number
+  date: string   // ISO 8601 timestamp
+}
+```
+
+## Default seed data
+
+When you open the app for the first time (or after clearing localStorage), the following keys are absent and the app seeds example data automatically:
+
+- **`products`** — four sample items: Martillo, Tornillos 1/4", Pintura Blanca, Destornillador
+- **`movements`** — two example movements (one `entrada`, one `salida`) applied against the seeded products
+- **`purchases`** — one pending purchase order from "Proveedor Ejemplo"
+- **`sales`** — one example sale to "Cliente Ejemplo"
+
+The seed data is designed for demos and gives you a working dataset to explore all dashboard sections immediately. Stock values in `products` reflect the seeded movements and sales applied on top of the initial amounts.
+
+<Note>
+  `currentUser` and `users` are never seeded automatically. Users must exist in the Laravel database (or be added manually to the `users` key) before login works.
+</Note>
+
+## Resetting to seed data
+
+Clearing the relevant keys forces the app to re-seed the next time a dashboard page loads.
+
+<Steps>
+  <Step title="Open DevTools">
+    In your browser, press `F12` (or `Cmd+Option+I` on macOS) to open Developer Tools.
+  </Step>
+  <Step title="Go to the Application tab">
+    Click the **Application** tab in the DevTools panel. In Firefox this is called **Storage**.
+  </Step>
+  <Step title="Expand Local Storage">
+    In the left sidebar, expand **Local Storage** and select your app's origin (e.g., `http://localhost:3000`).
+  </Step>
+  <Step title="Delete the keys you want to reset">
+    Click a key such as `products`, then press the **Delete** key or use the toolbar's delete button. Repeat for `movements`, `purchases`, and `sales` as needed.
+
+    To wipe everything including your session, select **Clear All** from the toolbar.
+  </Step>
+  <Step title="Reload the page">
+    Refresh the browser. The app will re-seed any missing keys on the next page load.
+  </Step>
+</Steps>
+
+<Tip>
+  To reset only one module (for example, just purchases), delete only the `purchases` key. The other keys remain intact.
+</Tip>
+
+## Offline-first pattern
+
+Authentication is the only operation that requires a network connection. The login flow works as follows:
+
+1. The app sends a `GET` request to the remote API (`/Usuarios`) and searches the response for a matching email and password.
+2. If the API is reachable and returns a match, the user object is written to `currentUser` and the session starts.
+3. If the API request fails (network error, timeout, or the server is down), the app falls back to the local `users` array in `localStorage` and performs the same email/password lookup there.
+
+All inventory, movement, purchase, and sales operations never contact the network — they read and write `localStorage` directly. This means the dashboard remains fully functional during API outages once you are logged in.

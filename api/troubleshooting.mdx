@@ -1,0 +1,106 @@
+---
+title: "Troubleshoot API and login issues"
+description: "Diagnose and fix the most common problems with the Ferretería La Tuerca API: login failures, 422 validation errors, and network connectivity issues."
+---
+
+Most issues with the Ferretería La Tuerca API fall into three categories: login failing because of how passwords are compared, user creation being rejected by Laravel validation, and the API being unreachable so the app falls back to local data. Use the accordion below to find your issue and follow the resolution steps.
+
+<AccordionGroup>
+  <Accordion title="Login doesn't work — credentials are correct but login still fails">
+    **What's happening**
+
+    The login form in `components/login-form.tsx` works by calling `GET /Usuarios` and comparing the returned `password` field to what you typed. If your Laravel API does not include `password` in the response — for example, because a `$hidden` guard is set on the `User` model — the comparison always fails and you cannot log in through the API.
+
+    **How to confirm**
+
+    Open your browser dev tools, go to the **Network** tab, and submit the login form. Find the `GET /Usuarios` request. Inspect the response body:
+
+    - If `password` is missing from the user objects, the client-side comparison cannot work.
+    - If `password` is present but the value is a bcrypt hash (starts with `$2y$`), the plain-text comparison will also fail because the form compares the raw string you typed against the hash.
+
+    **Resolution options**
+
+    Choose one:
+
+    1. **Short-term** — If you control the Laravel model, temporarily remove `password` from `$hidden` and make sure passwords are stored as plain text. This is not secure and should only be used during development.
+
+    2. **Recommended** — Implement `POST /login` in Laravel so that password verification happens server-side with `Hash::check()`. See [Improving API security](/api/security) for the full implementation guide.
+
+    **Fallback behavior**
+
+    If the API is unreachable or returns no matching user, the login form automatically falls back to users stored in `localStorage` under the key `users`. If you have a user seeded there with matching credentials, login will succeed locally.
+  </Accordion>
+
+  <Accordion title="Creating a user fails — the form shows a validation error">
+    **What's happening**
+
+    When you submit the create-user form in the admin panel, the frontend first runs client-side validation. If those checks pass, it sends `POST /Usuarios` to the API. Laravel then runs its own validation rules and returns `422 Unprocessable Entity` if any rule fails.
+
+    The frontend reads the `errors` object from the response and shows the first error message it finds in the toast notification.
+
+    **Validation rules enforced by Laravel**
+
+    | Field | Rule |
+    | --- | --- |
+    | `name` | Required |
+    | `email` | Required, must be unique across all users |
+    | `phone` | Required |
+    | `password` | Required, minimum 8 characters |
+
+    **How to diagnose**
+
+    1. Open the browser dev tools **Network** tab.
+    2. Submit the form and look for the failed `POST /Usuarios` request.
+    3. Click the request and read the **Response** body. The `errors` object lists every field that failed and why.
+
+    **Common causes and fixes**
+
+    - **"The email has already been taken"** — A user with that email already exists. Use a different email or delete the existing user first.
+    - **"The password must be at least 8 characters"** — The password you entered is too short. The frontend shows this error before sending the request, but if you see it from the API it means the client-side check was bypassed.
+    - **"The name field is required"** — The name field was empty when the request was sent.
+
+    **If the error message is generic ("No se pudo crear el usuario")**
+
+    This means the response was not `200`/`201` and did not contain an `errors` object. Check whether the API is running and returning valid JSON by calling `GET /Usuarios` directly in your browser or with curl.
+  </Accordion>
+
+  <Accordion title="The API is unreachable — the app is using local data">
+    **What's happening**
+
+    Both the login form and the users admin panel catch network errors and fall back to `localStorage`. When you create or edit users while the API is unreachable, changes are saved locally and will not appear in the database.
+
+    You can tell the app is running in offline mode because:
+
+    - The admin panel shows a toast that says **"Offline — Usuario guardado localmente"** after you create a user.
+    - The login form authenticates you against a user stored under the `users` key in `localStorage` rather than the live API.
+
+    **How to confirm the API is down**
+
+    Run this curl command and check whether it returns a JSON response:
+
+    ```bash
+    curl https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios
+    ```
+
+    If it hangs or returns an error, the Railway deployment is not responding.
+
+    **Resolution steps**
+
+    1. Log in to [Railway](https://railway.app) and check the deployment status of your Laravel service.
+    2. Look at the deployment logs for crash messages or startup errors.
+    3. Verify that the `APP_KEY`, database credentials, and any other environment variables are set correctly in the Railway project settings.
+    4. Redeploy the service if the logs show it failed to start.
+
+    **Clearing stale local data**
+
+    If the API comes back online but the app is still showing old local data, clear the relevant `localStorage` keys:
+
+    ```javascript
+    // Run in the browser console
+    localStorage.removeItem('users')
+    localStorage.removeItem('currentUser')
+    ```
+
+    Then refresh the page. The app will fetch fresh data from the API.
+  </Accordion>
+</AccordionGroup>

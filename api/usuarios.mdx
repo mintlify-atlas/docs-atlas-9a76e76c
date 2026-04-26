@@ -1,0 +1,214 @@
+---
+title: "REST API endpoints for users (Usuarios)"
+description: "Complete reference for the /Usuarios endpoints: list, create, update, and delete user accounts in the Ferretería La Tuerca Laravel backend."
+---
+
+The `/Usuarios` resource exposes four endpoints for managing hardware store user accounts. The admin panel in `app/dashboard/usuarios/page.tsx` uses all four. Every request and response body is JSON.
+
+## GET /Usuarios
+
+Returns the full list of users stored in the database.
+
+```bash
+curl https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios
+```
+
+### Response
+
+<ResponseField name="usuarios" type="object[]" required>
+  Array of user objects.
+
+  <Expandable title="User object properties">
+    <ResponseField name="id" type="number" required>
+      Auto-incremented primary key assigned by the database.
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Display name of the user.
+    </ResponseField>
+    <ResponseField name="email" type="string" required>
+      Unique email address used for login.
+    </ResponseField>
+    <ResponseField name="phone" type="string" required>
+      Contact phone number.
+    </ResponseField>
+    <ResponseField name="role" type="string">
+      Access role. Common values are `admin` and `user`.
+    </ResponseField>
+    <ResponseField name="password" type="string">
+      The stored password value. See [security notes](/api/security) — exposing this field is a known risk.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Example response**
+
+```json
+{
+  "usuarios": [
+    {
+      "id": 1,
+      "name": "Admin",
+      "email": "admin@latuerca.com",
+      "phone": "555-0100",
+      "role": "admin",
+      "password": "secret1234"
+    },
+    {
+      "id": 2,
+      "name": "María López",
+      "email": "maria@latuerca.com",
+      "phone": "555-0101",
+      "role": "user",
+      "password": "mypassword8"
+    }
+  ]
+}
+```
+
+---
+
+## POST /Usuarios
+
+Creates a new user account. The frontend validates all required fields client-side before sending the request; the Laravel controller applies the same rules server-side and returns `422` if they fail.
+
+```bash
+curl -X POST https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "name": "Carlos Ramos",
+    "email": "carlos@latuerca.com",
+    "phone": "555-0102",
+    "role": "user",
+    "password": "securepass1"
+  }'
+```
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Full name of the user. Cannot be empty.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address for login. Must be unique across all users.
+</ParamField>
+
+<ParamField body="phone" type="string" required>
+  Contact phone number.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Account password. Minimum 8 characters. Sent and stored in plain text — see [security recommendations](/api/security).
+</ParamField>
+
+<ParamField body="role" type="string" default="user">
+  Access role for the user. Pass `admin` to grant administrative access, or omit to default to `user`.
+</ParamField>
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` or `201` | User created successfully. Returns the created user object. |
+| `422` | Validation failed. Returns an `errors` object with field-level messages. |
+
+**Success response**
+
+```json
+{
+  "id": 3,
+  "name": "Carlos Ramos",
+  "email": "carlos@latuerca.com",
+  "phone": "555-0102",
+  "role": "user"
+}
+```
+
+**Validation error response (422)**
+
+```json
+{
+  "errors": {
+    "email": ["The email has already been taken."],
+    "password": ["The password must be at least 8 characters."]
+  }
+}
+```
+
+<Note>
+  The frontend reads `errors` from a 422 response and displays the first message it finds. When debugging a failed creation, check the browser console — the raw response body is logged there.
+</Note>
+
+---
+
+## PATCH /Usuarios/{id}
+
+Partially updates an existing user. You only need to include the fields you want to change. The `password` field is optional — if you omit it, the existing password is left unchanged.
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the user to update. Obtained from the `id` field in `GET /Usuarios`.
+</ParamField>
+
+```bash
+curl -X PATCH https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios/3 \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "name": "Carlos A. Ramos",
+    "phone": "555-0199"
+  }'
+```
+
+### Request body (all fields optional)
+
+<ParamField body="name" type="string">
+  Updated display name.
+</ParamField>
+
+<ParamField body="email" type="string">
+  Updated email address. Must remain unique.
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Updated phone number.
+</ParamField>
+
+<ParamField body="role" type="string">
+  Updated role. Accepted values: `admin`, `user`.
+</ParamField>
+
+<ParamField body="password" type="string">
+  New password. Minimum 8 characters. Omit this field to leave the password unchanged.
+</ParamField>
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Update applied. Returns the updated user object. |
+| `422` | Validation failed on one or more supplied fields. |
+| `404` | No user found with the given ID. |
+
+---
+
+## DELETE /Usuarios/{id}
+
+Permanently removes a user from the database. The admin panel prevents you from deleting your own account — this check is enforced client-side by comparing the target user's `id` and `email` against the logged-in user stored in `localStorage`.
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the user to delete.
+</ParamField>
+
+```bash
+curl -X DELETE https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios/3
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` or `204` | User deleted successfully. |
+| `404` | No user found with the given ID. |
+
+After a successful delete, the frontend automatically calls `GET /Usuarios` again to refresh the user list.

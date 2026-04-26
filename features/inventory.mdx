@@ -1,0 +1,84 @@
+---
+title: "Inventory: manage your product catalog and stock"
+description: "Add, edit, and delete products in Ferretería La Tuerca. Set minimum stock thresholds and get immediate visual alerts when any item runs low."
+---
+
+The **Inventario** page is your central product catalog. Every product you create is stored in `localStorage` under the key `products` and serves as the source of truth for stock levels across movements, purchases, and sales.
+
+## Viewing products
+
+The product list is displayed as a scrollable table with the following columns:
+
+| Column | Description |
+|---|---|
+| Producto | Product name |
+| Categoría | Product category (e.g., Herramientas, Ferretería, Pinturas) |
+| Stock | Current unit count — shown in red when below `minStock` |
+| Precio | Unit price formatted to two decimal places |
+| Acciones | Edit (pencil icon) and delete (trash icon) buttons |
+
+Use the **Buscar productos…** search field at the top of the table to filter by name or category. The filter is case-insensitive and updates the list as you type.
+
+## Default products
+
+When you open Inventario for the first time and `localStorage.products` is empty, the app seeds the following example products automatically:
+
+```typescript
+const sampleProducts = [
+  { id: "1", name: "Martillo",       category: "Herramientas", stock: 45,  price: 15.99, minStock: 10  },
+  { id: "2", name: 'Tornillos 1/4"', category: "Ferretería",   stock: 500, price: 0.05,  minStock: 100 },
+  { id: "3", name: "Pintura Blanca", category: "Pinturas",      stock: 8,   price: 25.50, minStock: 15  },
+  { id: "4", name: "Destornillador", category: "Herramientas",  stock: 30,  price: 8.99,  minStock: 10  },
+]
+```
+
+Delete the `products` key from your browser's `localStorage` and reload the page if you need to reset to these defaults.
+
+## Adding a product
+
+Click **Agregar Producto** in the top-right corner of the page. A form panel slides in with the following fields:
+
+| Field | Label | Type | Notes |
+|---|---|---|---|
+| `name` | Nombre | Text | Required |
+| `category` | Categoría | Text | Required |
+| `stock` | Stock | Number (integer) | Required, initial unit count |
+| `price` | Precio | Number (decimal, step 0.01) | Required, unit sale price |
+| `minStock` | Stock Mínimo | Number (integer) | Required, low-stock threshold |
+
+Click **Guardar** to save the product. A toast notification ("Producto agregado") confirms the save. Click **Cancelar** to discard the form without saving.
+
+## Editing a product
+
+Click the pencil icon in the **Acciones** column of any row. The same form panel opens pre-filled with the existing values. Make your changes and click **Guardar**. The toast notification reads "Producto actualizado" on success.
+
+## Deleting a product
+
+Click the trash icon in the **Acciones** column. The product is removed immediately from the list and from `localStorage`. The toast notification reads "Producto eliminado".
+
+<Note>
+  Deleting a product does not remove its associated movements, purchases, or sales from history. Those records retain the `productName` string captured at the time they were created.
+</Note>
+
+## Stock alerts
+
+When a product's `stock` falls below its `minStock` value, the stock number in the table is rendered in red (`text-destructive`). This is the system's sole visual alert for low inventory — there are no notifications or emails.
+
+<Tip>
+  Set `minStock` to a realistic reorder point — the quantity at which you would typically place a new purchase order — rather than zero. For fast-moving items like screws or paint, a higher threshold (e.g., 50–100 units) gives you enough lead time to restock before running out.
+</Tip>
+
+## Data model
+
+```typescript
+interface Product {
+  id: string       // UUID-style string, set to Date.now().toString() on creation
+  name: string
+  category: string
+  stock: number
+  price: number
+  minStock: number
+}
+```
+
+All product data is persisted to `localStorage` under the key `products` as a JSON array.

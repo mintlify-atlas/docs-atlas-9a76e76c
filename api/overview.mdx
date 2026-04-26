@@ -1,0 +1,81 @@
+---
+title: "Ferretería La Tuerca REST API overview"
+description: "An introduction to the Laravel REST API that powers user management in Ferretería La Tuerca, including the base URL, available resources, and endpoint summary."
+---
+
+The Ferretería La Tuerca backend is a Laravel REST API deployed on Railway. It exposes CRUD operations for user accounts (`Usuarios`) and is consumed by the Next.js frontend for listing, creating, updating, and deleting users. All other data — inventory, movements, purchases, and sales — is currently managed in `localStorage` on the client side.
+
+## Base URL
+
+```
+https://api-ferreteria-production-b9aa.up.railway.app/api
+```
+
+All endpoint paths below are relative to this base URL.
+
+<Note>
+  No authentication token is currently required to call any endpoint. Any client that can reach the URL can read or modify user data. See [Improving API security](/api/security) for the recommended steps to add token-based authentication.
+</Note>
+
+## Available resources
+
+The API exposes one resource:
+
+| Resource | Description |
+| --- | --- |
+| `/Usuarios` | Full CRUD for hardware store user accounts |
+
+## Endpoint summary
+
+<CardGroup cols={2}>
+  <Card title="GET /Usuarios" icon="list" href="/api/usuarios#get-usuarios">
+    List all users. Returns an array of user objects inside a `usuarios` key.
+  </Card>
+  <Card title="POST /Usuarios" icon="plus" href="/api/usuarios#post-usuarios">
+    Create a new user. Requires `name`, `email`, `phone`, `password`, and optionally `role`.
+  </Card>
+  <Card title="PATCH /Usuarios/{id}" icon="pen" href="/api/usuarios#patch-usuarios-id">
+    Partially update an existing user by ID. All fields are optional.
+  </Card>
+  <Card title="DELETE /Usuarios/{id}" icon="trash" href="/api/usuarios#delete-usuarios-id">
+    Permanently delete a user by ID. You cannot delete your own account.
+  </Card>
+</CardGroup>
+
+For full request and response details, field types, validation rules, and curl examples, see [REST API endpoints for users](/api/usuarios).
+
+## How the frontend uses this API
+
+The Next.js app calls these endpoints in two places:
+
+- **Login** (`components/login-form.tsx`) — fetches `GET /Usuarios` and finds the user matching the submitted email and password. If the API is unreachable, it falls back to `localStorage`.
+- **User admin panel** (`app/dashboard/usuarios/page.tsx`) — available only to admins. Calls all four endpoints to manage users. Falls back to `localStorage` if the API cannot be reached.
+
+## Response format
+
+All successful responses return JSON. The list endpoint wraps results in a `usuarios` array:
+
+```json
+{
+  "usuarios": [
+    {
+      "id": 1,
+      "name": "Admin",
+      "email": "admin@latuerca.com",
+      "phone": "555-0100",
+      "role": "admin"
+    }
+  ]
+}
+```
+
+Error responses use standard HTTP status codes. Validation failures return `422` with an `errors` object whose keys are field names and values are arrays of error messages.
+
+```json
+{
+  "errors": {
+    "email": ["The email has already been taken."],
+    "password": ["The password must be at least 8 characters."]
+  }
+}
+```

@@ -1,81 +1,73 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with Ferretería La Tuerca"
+description: "Access the app, log in with your credentials, explore the dashboard, and complete your first action — adding a product or recording a sale."
 ---
 
-## Get started in three steps
+Ferretería La Tuerca is a web-based management system for hardware stores. This guide walks you through accessing the app for the first time, signing in, and completing your first operation so you can get up and running quickly.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Open the application">
+    Navigate to the app URL in your browser. You land on the authentication screen, which shows the **Ferretería La Tuerca — Sistema de Gestión** login form.
 
-### Step 1: Set up your local environment
+    If you are already signed in, the app redirects you directly to the dashboard. To switch accounts, log out first from the sidebar menu.
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Log in with your credentials">
+    Enter your **email address** and **password**, then click **Iniciar Sesión**.
 
-### Step 2: Deploy your changes
+    The app authenticates you against the Laravel API (`GET /Usuarios`). If the API is unreachable, it falls back to users stored locally in `localStorage`.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    <Note>
+      Your account must exist in the database (or in local storage if you registered offline). Ask your administrator to create your account if you cannot sign in.
+    </Note>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    On success, the app saves your session as `currentUser` in `localStorage` and redirects you to `/dashboard`.
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Explore the dashboard">
+    The main dashboard gives you an at-a-glance view of store operations. The sidebar on the left lets you navigate to:
 
-### Step 3: Go live
+    - **Inventario** — view and manage all products
+    - **Movimientos** — record stock entries and exits
+    - **Compras** — manage purchase orders
+    - **Ventas** — record sales transactions
+    - **Usuarios** — administer user accounts (admin only)
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Tip>
+      If you do not see the **Usuarios** section in the sidebar, your account does not have the `admin` role. Contact your store administrator.
+    </Tip>
+  </Step>
+
+  <Step title="Add your first product">
+    Go to **Inventario** in the sidebar and click **Agregar Producto**. Fill in the product name, category, price, current stock, and minimum stock threshold, then save.
+
+    The product appears immediately in your inventory list. If the stock level falls below the minimum you set, the system displays a visual low-stock alert on that product.
+
+    <Note>
+      Product data is stored in `localStorage` under the key `products`. A set of example products (hammer, screws, paint, and others) is seeded automatically on first load so you can explore the interface right away. Delete or overwrite them as needed.
+    </Note>
+  </Step>
+
+  <Step title="Record your first sale">
+    Go to **Ventas** and create a new sale. Select the product, enter the quantity, and confirm. The system validates that enough stock is available before completing the sale, then decrements the product's stock automatically.
+
+    If you prefer to start with a purchase order instead, go to **Compras**, create an order with status **pendiente**, then mark it **completada** — this increases the product's stock.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Authentication" icon="lock" href="/authentication">
+    Understand how login, session persistence, and account recovery work
+  </Card>
+  <Card title="Inventory management" icon="box" href="/features/inventory">
+    Manage products, stock levels, and low-stock alerts
+  </Card>
+  <Card title="Sales & purchases" icon="shopping-cart" href="/features/sales">
+    Record transactions and manage purchase orders
+  </Card>
+  <Card title="User management" icon="users" href="/users/overview">
+    Create and manage user accounts as an admin
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

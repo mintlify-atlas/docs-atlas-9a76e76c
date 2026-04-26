@@ -1,0 +1,81 @@
+---
+title: "Movements: track every stock entry and exit"
+description: "Record stock entries and exits for any product in Ferretería La Tuerca. Each movement immediately updates the product's stock level in inventory."
+---
+
+The **Entradas y Salidas** page ("Movements") gives you a full audit trail of every stock change that isn't tied directly to a purchase order or sale. You use it for adjustments, receiving ad-hoc shipments, correcting counts, or logging any other reason stock has moved.
+
+## What a movement is
+
+A movement is a single record that adds to or subtracts from a product's `stock` field. Each movement has a `type`:
+
+- **`entrada`** — a stock entry (units coming in). The product's stock increases by `quantity`.
+- **`salida`** — a stock exit (units going out). The product's stock decreases by `quantity`.
+
+Both types are applied instantly to `localStorage.products` when you save the movement.
+
+## Data model
+
+```typescript
+interface Movement {
+  id: string          // Date.now().toString(), unique per movement
+  productId: string   // References a Product.id
+  productName: string // Denormalized name captured at save time
+  type: "entrada" | "salida"
+  quantity: number    // Positive integer, minimum 1
+  date: string        // ISO 8601 timestamp set automatically on save
+  reason: string      // Free-text explanation (e.g., "Compra", "Venta", "Ajuste")
+}
+```
+
+Movements are stored in `localStorage` under the key `movements` as a JSON array, ordered newest first.
+
+## Movement history
+
+The **Historial de Movimientos** card lists all recorded movements. Each row shows:
+
+- An icon — a green upward-trending arrow for `entrada`, a red downward-trending arrow for `salida`
+- The product name and reason
+- The quantity change prefixed with `+` (entrada) or `−` (salida)
+- The date of the movement
+
+## Recording a new movement
+
+<Steps>
+  <Step title="Open the form">
+    Click **Nuevo Movimiento** in the top-right corner of the Entradas/Salidas page. A form panel appears.
+  </Step>
+  <Step title="Select a product">
+    Use the **Producto** dropdown to pick the product whose stock you want to adjust. The dropdown lists all products currently in `localStorage.products`.
+  </Step>
+  <Step title="Choose the type">
+    Use the **Tipo** dropdown and select either **Entrada** (stock coming in) or **Salida** (stock going out).
+  </Step>
+  <Step title="Enter the quantity">
+    Type a positive integer in the **Cantidad** field. The minimum accepted value is 1.
+  </Step>
+  <Step title="Add a reason">
+    Fill in the **Motivo** field with a short description, for example: `Compra`, `Venta`, or `Ajuste de inventario`.
+  </Step>
+  <Step title="Save">
+    Click **Guardar**. The movement is prepended to the history list, and the product's `stock` in `localStorage` is updated immediately. A toast notification confirms the action with the type and quantity (e.g., "Entrada de 20 unidades").
+  </Step>
+</Steps>
+
+## How stock is updated
+
+When you save a movement, the app applies the change directly to the matching product in `localStorage.products`:
+
+```typescript
+// entrada: add quantity
+stock = product.stock + quantity
+
+// salida: subtract quantity
+stock = product.stock - quantity
+```
+
+Both `localStorage.movements` and `localStorage.products` are written atomically in a single save cycle. There is no stock floor enforced at the movement level — you can record a salida that would take stock negative. Use the `minStock` alert in Inventario to catch low-stock situations early.
+
+<Note>
+  The date field is set automatically to the current ISO timestamp when you click **Guardar**. You cannot set a backdated movement through the UI.
+</Note>

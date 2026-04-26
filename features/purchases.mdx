@@ -1,0 +1,96 @@
+---
+title: "Purchases: create and complete supplier orders"
+description: "Create purchase orders with multiple product lines in Ferretería La Tuerca. Mark orders complete to automatically update stock levels in your inventory."
+---
+
+The **Compras** page lets you track orders placed with suppliers. Each order starts as `pendiente` (pending) and transitions to `completada` (completed) when you receive the goods. Completing an order is the trigger that increases your inventory stock.
+
+## Purchase order model
+
+```typescript
+interface Purchase {
+  id: string
+  supplier: string
+  products: {
+    productId: string
+    productName: string
+    quantity: number
+    price: number
+  }[]
+  total: number
+  date: string
+  status: "pendiente" | "completada"
+}
+```
+
+Purchase orders are stored in `localStorage` under the key `purchases` as a JSON array, ordered newest first.
+
+## Order list
+
+The **Órdenes de Compra** card shows all recorded purchase orders. Each entry displays:
+
+- Supplier name and order date
+- A line item for each product in the order: `productName — quantity unidades × $price`
+- The order total
+- A status badge: **pendiente** (muted) or **completada** (accent color)
+- A **Marcar como Completada** button for pending orders
+
+## Creating a purchase order
+
+<Steps>
+  <Step title="Open the form">
+    Click **Nueva Compra** in the top-right corner. A form panel titled "Nueva Orden de Compra" appears.
+  </Step>
+  <Step title="Enter the supplier name">
+    Fill in the **Proveedor** field with the supplier's name (e.g., "Distribuidora Ferretera S.A.").
+  </Step>
+  <Step title="Add products to the order">
+    Click **Agregar Producto** within the form. A product row appears with three fields:
+
+    | Field | Description |
+    |---|---|
+    | Product dropdown | Select from products in `localStorage.products` |
+    | Cantidad | Number of units to order (minimum 1) |
+    | Precio | Unit purchase price (decimal, step 0.01) |
+
+    Add as many product rows as needed. Click **Eliminar** on any row to remove it.
+  </Step>
+  <Step title="Review the total">
+    The order total is calculated automatically as the sum of `quantity × price` across all product rows.
+  </Step>
+  <Step title="Save the order">
+    Click **Guardar** (enabled only when at least one product row exists). The order is saved to `localStorage.purchases` with `status: "pendiente"`. A toast notification confirms "Compra registrada".
+  </Step>
+</Steps>
+
+## Completing a purchase order and updating stock
+
+When the ordered goods arrive, mark the order as completed. This is the step that actually increases your inventory.
+
+<Steps>
+  <Step title="Find the pending order">
+    Locate the order in the **Órdenes de Compra** list. Pending orders show a **Marcar como Completada** button below their product lines.
+  </Step>
+  <Step title="Click Marcar como Completada">
+    The `completePurchase` function runs, updating each product's `stock` in `localStorage.products`:
+
+    ```typescript
+    // For each product line in the purchase:
+    product.stock += purchaseLine.quantity
+    ```
+  </Step>
+  <Step title="Confirm">
+    The order's status badge changes to **completada** and the button disappears. A toast notification confirms "El stock se actualizó correctamente". The updated stock figures are immediately visible in the Inventario page.
+  </Step>
+</Steps>
+
+<Note>
+  Once an order is marked as completed, you cannot revert it or edit it. If you made a quantity error, adjust the stock manually using a movement entry on the Entradas/Salidas page.
+</Note>
+
+## Stock impact summary
+
+| Action | Stock change |
+|---|---|
+| Create purchase order | No change — order is `pendiente` |
+| Mark order as completed | Each product's `stock` increases by its ordered `quantity` |

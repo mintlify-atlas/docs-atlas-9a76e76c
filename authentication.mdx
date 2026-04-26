@@ -1,0 +1,114 @@
+---
+title: "Authenticate with Ferretería La Tuerca"
+description: "Learn how login works, how your session is persisted, how to recover your password, and what the current security limitations are."
+---
+
+Authentication in Ferretería La Tuerca is handled entirely on the client side. When you sign in, the app verifies your credentials against the Laravel API and falls back to locally stored accounts when the API is unavailable. Your session is kept alive in `localStorage` until you explicitly log out.
+
+## How login works
+
+The login form collects your **email** and **password**. When you submit, the app follows this two-stage process:
+
+1. **API authentication** — The app calls `GET /Usuarios` on the Laravel backend and searches the returned list for an entry matching your email and password.
+2. **Local fallback** — If the API is unreachable (network error or non-`200` response), the app searches the `users` array in `localStorage` instead.
+
+If a match is found by either method, the matched user object is written to `localStorage` under the key `currentUser` and you are redirected to `/dashboard`.
+
+```typescript
+// Simplified login flow
+const res = await fetch(`${API_BASE}/Usuarios`)
+if (res.ok) {
+  const { usuarios } = await res.json()
+  const user = usuarios.find(
+    (u) => u.email === email && u.password === password
+  )
+  if (user) {
+    localStorage.setItem("currentUser", JSON.stringify(user))
+    router.push("/dashboard")
+    return
+  }
+}
+
+// Fallback to local storage
+const users = JSON.parse(localStorage.getItem("users") || "[]")
+const user = users.find(
+  (u) => u.email === email && u.password === password
+)
+if (user) {
+  localStorage.setItem("currentUser", JSON.stringify(user))
+  router.push("/dashboard")
+}
+```
+
+<Warning>
+  The current implementation compares passwords in the browser after fetching all user records from the API. This means passwords may be exposed in the API response. This is a known limitation — see the [security note](#security-note) below.
+</Warning>
+
+## Session persistence
+
+Once you are authenticated, your session is stored as a JSON object in `localStorage` under the key `currentUser`. The app reads this value on every page load to decide whether to show the dashboard or the login screen.
+
+A typical `currentUser` object looks like this:
+
+```json
+{
+  "id": 1,
+  "name": "Admin",
+  "email": "admin@latuerca.com",
+  "role": "admin"
+}
+```
+
+The session does not expire automatically. It persists until you log out or clear your browser's local storage.
+
+<Note>
+  Closing the browser tab or window does not end your session. The next time you open the app, you will be redirected directly to the dashboard.
+</Note>
+
+## Logging out
+
+Log out by using the sign-out option in the sidebar. This removes the `currentUser` key from `localStorage` and redirects you to the login screen.
+
+If you need to force a logout manually (for example, after clearing site data), navigate to `/` — the app checks for `currentUser` on load and shows the login form if it is absent.
+
+## Creating an account
+
+If you do not have an account yet, click the registration link on the login screen to open the **Crear Cuenta** form. Provide your full name, email, and a password of at least 6 characters (confirmed twice), then submit.
+
+Registration stores the new account in `localStorage` under the `users` key. This means locally-registered accounts are **not** synced to the Laravel API and will only be available in the browser where they were created.
+
+<Tip>
+  For accounts that persist across browsers and devices, ask your administrator to create your account via the **Usuarios** admin panel, which saves the record to the database through `POST /Usuarios`.
+</Tip>
+
+## Recovering your password
+
+If you forget your password, click **¿Olvidaste tu contraseña?** on the login screen. Enter your email address and click **Enviar Instrucciones**.
+
+The app looks up your email in the `users` array in `localStorage`. If a matching account is found, it shows a toast message ("Email enviado — Revisa tu correo para restablecer tu contraseña") and returns you to the login screen after a short delay.
+
+<Warning>
+  Password recovery is simulated. No email is actually sent — the confirmation message is a placeholder. The flow also only searches `localStorage`; accounts stored only in the database will not be found. If your account is API-only, ask your administrator to reset your password directly in the **Usuarios** panel.
+</Warning>
+
+## Security note
+
+The current authentication design has a known limitation: because there is no dedicated login endpoint, the app fetches all user records from `GET /Usuarios` and compares credentials in the browser. This means:
+
+- Passwords are transmitted in the API response and visible in the browser's network panel.
+- Any user who can intercept the API call can read all stored passwords.
+
+**Recommended improvement**: implement a `POST /login` endpoint in the Laravel backend that accepts `{ email, password }`, verifies the password server-side using `Hash::check()`, and returns a short-lived JWT token. The frontend can then store the token in `localStorage` and include it as a `Bearer` header on subsequent API requests.
+
+```php
+// Recommended Laravel endpoint (example)
+Route::post('/login', function (Request $request) {
+    $user = Usuario::where('email', $request->email)->first();
+    if ($user && Hash::check($request->password, $user->password)) {
+        return response()->json(['token' => $user->createToken('app')->plainTextToken]);
+    }
+    return response()->json(['message' => 'Credenciales incorrectas'], 401);
+});
+```
+
+Until this endpoint exists, the app falls back to the client-side comparison described above.

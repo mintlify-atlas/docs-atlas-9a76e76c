@@ -1,0 +1,84 @@
+---
+title: "Sales: record sales and manage stock deductions"
+description: "Create sales with multiple product lines, with automatic stock validation and instant inventory deduction on every completed sale."
+---
+
+The **Ventas** page is where you record customer transactions. When you save a sale, the system first validates that enough stock exists for every product line, then deducts the sold quantities from `localStorage.products` in a single operation.
+
+## Sales model
+
+```typescript
+interface Sale {
+  id: string
+  customer: string
+  products: {
+    productId: string
+    productName: string
+    quantity: number
+    price: number
+  }[]
+  total: number
+  date: string
+}
+```
+
+Sales are stored in `localStorage` under the key `sales` as a JSON array, ordered newest first. Unlike purchases, sales have no `status` field — every saved sale is considered complete and its stock impact is applied immediately.
+
+## Sales history
+
+The **Historial de Ventas** card lists all recorded sales. Each entry shows:
+
+- Customer name and date
+- A line item for each product: `productName — quantity unidades × $price`
+- The sale total in the accent color
+
+## Recording a sale
+
+<Steps>
+  <Step title="Open the form">
+    Click **Nueva Venta** in the top-right corner. The "Nueva Venta" form panel opens.
+  </Step>
+  <Step title="Enter the customer name">
+    Fill in the **Cliente** field with the customer's name.
+  </Step>
+  <Step title="Add product lines">
+    Click **Agregar Producto** to add a product row. The dropdown shows each product followed by its current stock level (e.g., `Martillo (Stock: 45)`).
+
+    | Field | Description |
+    |---|---|
+    | Product dropdown | Select a product; the **Precio** field auto-fills with the product's current price |
+    | Cantidad | Units to sell (minimum 1) |
+    | Precio | Unit price — pre-filled from the product, editable |
+
+    Add as many lines as the sale requires. Use **Eliminar** to remove a line.
+  </Step>
+  <Step title="Save the sale">
+    Click **Guardar** (enabled only when at least one product line exists). The system runs stock validation before saving.
+  </Step>
+</Steps>
+
+<Warning>
+  Before saving, the system checks every product line against current stock. If any product has `product.stock < requestedQuantity`, the sale is **rejected** with a "Stock insuficiente" error toast and no data is written. You must reduce the quantity or remove the line before you can save. Check the Inventario page to see current stock levels.
+</Warning>
+
+## Stock deduction on save
+
+When the sale passes validation, the app deducts quantities and persists both `sales` and `products` in a single update:
+
+```typescript
+// For each product line in the sale:
+product.stock = product.stock - soldQuantity
+```
+
+The stock change is visible immediately in the Inventario table and in the Entradas y Salidas stat cards on the dashboard.
+
+## Auto-fill behavior
+
+When you select a product from the dropdown in the sale form, the **Precio** field is automatically populated with that product's `price` from `localStorage.products`. You can override the price before saving — the overridden value is stored in the sale record but does not update the product's catalog price.
+
+## Stock impact summary
+
+| Action | Stock change |
+|---|---|
+| Save a sale (all lines pass validation) | Each product's `stock` decreases by its sold `quantity` |
+| Save a sale (any line fails validation) | No change — sale is not recorded |

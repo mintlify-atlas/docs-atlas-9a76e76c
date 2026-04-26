@@ -1,0 +1,61 @@
+---
+title: "Dashboard: operational overview at a glance"
+description: "The main dashboard surfaces live stock counts, monthly sales, and movement totals so you can assess your store's health at a glance."
+---
+
+The dashboard is the first screen you see after logging in. It aggregates the most critical numbers from your `localStorage` data — stock levels, monthly sales, and movement counts — so you can assess the state of Ferretería La Tuerca without navigating to any other section.
+
+## Stat cards
+
+Four metric cards sit at the top of the page in a responsive grid. Each card shows a single headline number and a short context label.
+
+<CardGroup cols={4}>
+  <Card title="Productos en Stock" icon="package">
+    Total product units across all inventory items. Reflects the current sum stored in `localStorage.products`.
+  </Card>
+  <Card title="Ventas del Mes" icon="shopping-cart">
+    Cumulative revenue from sales recorded this calendar month, expressed as a currency total (e.g., `$45,231`).
+  </Card>
+  <Card title="Entradas" icon="trending-up">
+    Count of stock-entry movements (`type: "entrada"`) registered during the current month.
+  </Card>
+  <Card title="Salidas" icon="trending-down">
+    Count of stock-exit movements (`type: "salida"`) registered during the current month.
+  </Card>
+</CardGroup>
+
+## Resumen Rápido
+
+Below the stat cards, the **Resumen Rápido** card ("Quick Summary") shows three at-a-glance indicators:
+
+| Row | Value shown | What it means |
+|---|---|---|
+| Productos con stock bajo | Count of products where `stock < minStock` | Highlighted in red to draw immediate attention |
+| Compras pendientes | Count of purchase orders with `status: "pendiente"` | Lets you know how many orders still need to be completed |
+| Ventas de hoy | Revenue total from sales created today | Shown in the accent color to indicate a positive metric |
+
+<Note>
+  The dashboard numbers are illustrative sample values when you first load the app. They will reflect live data once you add products, record movements, and complete purchases or sales in the respective sections.
+</Note>
+
+## Sidebar navigation
+
+Every page inside the dashboard shares the same sidebar layout. The sidebar is fixed on large screens and collapses behind a menu button on mobile.
+
+The navigation links available to all authenticated users are:
+
+| Link | Route | Section |
+|---|---|---|
+| Dashboard | `/dashboard` | This overview page |
+| Inventario | `/dashboard/inventario` | Product catalog and stock management |
+| Entradas/Salidas | `/dashboard/movimientos` | Stock movement history and recording |
+| Compras | `/dashboard/compras` | Purchase order management |
+| Ventas | `/dashboard/ventas` | Sales recording and history |
+
+Admin users also see a **Usuarios** link (`/dashboard/usuarios`) for managing system accounts via the Laravel API.
+
+The sidebar footer contains a **Cerrar Sesión** button that clears `currentUser` from `localStorage` and redirects you to the login page.
+
+## Authentication guard
+
+The dashboard page checks `localStorage.getItem("currentUser")` on mount. If no session exists, you are immediately redirected to the login page (`/`). This check runs on every protected page in the application.

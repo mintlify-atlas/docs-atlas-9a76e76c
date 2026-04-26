@@ -1,0 +1,129 @@
+---
+title: "Improving API security in La Tuerca"
+description: "Learn about the current API security limitations in Ferretería La Tuerca and follow the recommended steps to add token-based authentication."
+---
+
+The Ferretería La Tuerca API currently has no authentication layer. Any HTTP client that can reach the Railway deployment URL can read, create, update, or delete user records without providing any credentials. This page explains where the risk comes from and what to ask your backend developer to implement.
+
+## Current security model
+
+<Warning>
+  `GET /Usuarios` returns the full user list including stored passwords. The login form in `login-form.tsx` performs password comparison client-side by fetching this list and matching the submitted password against the returned values. This means anyone who calls `GET /Usuarios` can see every user's password. This is not acceptable for production use.
+</Warning>
+
+Here is what currently happens during login:
+
+1. The frontend calls `GET /Usuarios` and receives all user records, including their `password` fields.
+2. It finds the user whose `email` matches what you typed.
+3. It compares the returned `password` string directly to what you typed in the password field.
+4. If they match, it stores the user object in `localStorage` as `currentUser` and redirects to `/dashboard`.
+
+Because the password check happens in the browser, any person who opens the browser dev tools and inspects the network response can see every user's password.
+
+## What this means in practice
+
+- All user passwords are exposed to anyone who can send a GET request to the API.
+- There is no session or token — the "session" is just a JSON object in `localStorage` that any client-side script could read or overwrite.
+- All four endpoints (`GET`, `POST`, `PATCH`, `DELETE`) are publicly accessible with no access control.
+
+## Recommended security upgrade path
+
+Ask your backend developer to implement the following changes in the Laravel project.
+
+<Steps>
+  <Step title="Add a POST /login endpoint">
+    Create a new route and controller action that accepts `email` and `password`, looks up the user by email, and verifies the password server-side using Laravel's `Hash::check()` method.
+
+    ```php
+    // routes/api.php
+    Route::post('/login', [AuthController::class, 'login']);
+    ```
+
+    ```php
+    // app/Http/Controllers/AuthController.php
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email'    => 'required|email',
+            'password' => 'required',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Invalid credentials'], 401);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json(['token' => $token, 'user' => $user]);
+    }
+    ```
+
+    This requires Laravel Sanctum (`composer require laravel/sanctum`) or Passport to be installed and configured.
+  </Step>
+
+  <Step title="Hash passwords on store and update">
+    Make sure the `POST /Usuarios` and `PATCH /Usuarios/{id}` controllers hash the password before saving it:
+
+    ```php
+    'password' => Hash::make($request->password),
+    ```
+
+    Once passwords are hashed, the client-side comparison in `login-form.tsx` will stop working. That is intentional — after this change, login must go through `POST /login`.
+  </Step>
+
+  <Step title="Update the frontend to call POST /login">
+    Replace the `GET /Usuarios` login logic in `components/login-form.tsx` with a call to the new endpoint:
+
+    ```typescript
+    const res = await fetch(`${API_BASE}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+
+    if (res.ok) {
+      const data = await res.json()
+      localStorage.setItem('authToken', data.token)
+      localStorage.setItem('currentUser', JSON.stringify(data.user))
+      router.push('/dashboard')
+    }
+    ```
+  </Step>
+
+  <Step title="Store the token and send it on every API request">
+    After login, read the token from `localStorage` and include it as a Bearer token on all subsequent API calls:
+
+    ```typescript
+    const token = localStorage.getItem('authToken')
+
+    const res = await fetch(`${API_BASE}/Usuarios`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json',
+      },
+    })
+    ```
+  </Step>
+
+  <Step title="Protect endpoints with auth middleware in Laravel">
+    Wrap all `/Usuarios` routes with `auth:sanctum` middleware so that requests without a valid token are rejected with `401`:
+
+    ```php
+    // routes/api.php
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/Usuarios', [UsuarioController::class, 'index']);
+        Route::post('/Usuarios', [UsuarioController::class, 'store']);
+        Route::patch('/Usuarios/{id}', [UsuarioController::class, 'update']);
+        Route::delete('/Usuarios/{id}', [UsuarioController::class, 'destroy']);
+    });
+    ```
+
+    After this change, any request without a valid Bearer token receives a `401 Unauthenticated` response.
+  </Step>
+</Steps>
+
+<Tip>
+  Consider storing the auth token in an `HttpOnly` cookie instead of `localStorage` to protect it from cross-site scripting attacks. This requires coordination between the Laravel CORS configuration and the Next.js fetch calls.
+</Tip>

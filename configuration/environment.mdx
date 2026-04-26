@@ -1,0 +1,96 @@
+---
+title: 'Backend API and environment configuration'
+description: 'Learn how Ferretería La Tuerca connects to the Laravel backend API for user management, and how the app behaves when the API is unavailable.'
+---
+
+The app connects to a Laravel REST API for user management — listing, creating, updating, and deleting user accounts. All other data (products, movements, purchases, sales) is stored locally in the browser and does not require an API connection. This means the only time a network request is made is during login and when an admin uses the Users panel.
+
+## API base URL
+
+The base URL is defined as a constant in `components/login-form.tsx`:
+
+```typescript
+const API_BASE = "https://api-ferreteria-production-b9aa.up.railway.app/api"
+```
+
+All API requests are prefixed with this URL. The Users panel in `app/dashboard/usuarios/page.tsx` calls the following endpoints:
+
+| Method   | Path                | Purpose                     |
+| -------- | ------------------- | --------------------------- |
+| `GET`    | `/Usuarios`         | List all users              |
+| `POST`   | `/Usuarios`         | Create a new user           |
+| `PATCH`  | `/Usuarios/{id}`    | Partially update a user     |
+| `DELETE` | `/Usuarios/{id}`    | Delete a user               |
+
+The login form calls `GET /Usuarios` and searches the response for a matching email and password on the client side. There is no dedicated `/login` endpoint in the current API.
+
+<Info>
+  If the API is unreachable during login, the app automatically falls back to the `users` array stored in `localStorage`. Any user previously saved to that key can still log in. See [How Ferretería La Tuerca stores data locally](/configuration/local-storage) for details on the `users` key.
+</Info>
+
+## What happens when the API is down
+
+The app degrades gracefully based on which feature is being used:
+
+- **Login** — the app catches network errors and retries against `localStorage`. If a matching user exists there, login succeeds with no visible error.
+- **Users panel** (`/dashboard/usuarios`) — CRUD operations require the API. If the API is unreachable, requests will fail and the panel will not load or save user data correctly.
+- **Inventory, movements, purchases, sales** — these modules never contact the API and are unaffected by downtime.
+
+## Next.js configuration
+
+The `next.config.mjs` file contains three settings relevant to operators running the app:
+
+```javascript
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  images: {
+    unoptimized: true,
+  },
+}
+
+export default nextConfig
+```
+
+| Setting                           | Effect                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `eslint.ignoreDuringBuilds: true` | ESLint errors do not block production builds.                                              |
+| `typescript.ignoreBuildErrors: true` | TypeScript type errors do not block production builds.                                  |
+| `images.unoptimized: true`        | Next.js image optimization is disabled. Images are served as-is, which works in any static hosting environment. |
+
+<Note>
+  These settings prioritize build success over strict code quality checks. They are suitable for rapid development and demo deployments but you should remove or tighten them before shipping a production system.
+</Note>
+
+## Changing the API URL
+
+There is no `.env` file or environment variable for the API base URL in the current setup — it is hardcoded in `components/login-form.tsx` at line 36 and the Users panel page. To point the app at a different backend:
+
+<Steps>
+  <Step title="Open the login form">
+    Edit `components/login-form.tsx` and update the `API_BASE` constant:
+
+    ```typescript
+    const API_BASE = "https://your-new-backend.example.com/api"
+    ```
+  </Step>
+  <Step title="Update the Users panel">
+    Edit `app/dashboard/usuarios/page.tsx` and update any hardcoded references to the API base URL to match.
+  </Step>
+  <Step title="Rebuild the app">
+    Run your build command to apply the change:
+
+    ```bash
+    npm run build
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  To avoid updating two files every time the URL changes, consider extracting `API_BASE` into a shared module (e.g., `lib/api.ts`) and importing it from both files.
+</Tip>

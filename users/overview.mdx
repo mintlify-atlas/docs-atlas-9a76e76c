@@ -1,0 +1,91 @@
+---
+title: "Managing users in Ferretería La Tuerca"
+description: "Learn how to view, create, edit, and delete user accounts in the admin-only Users panel of Ferretería La Tuerca's management dashboard."
+---
+
+The Users panel (`/dashboard/usuarios`) is the central place for managing all accounts in Ferretería La Tuerca. Only administrators can access it — if you sign in as a regular user, navigating to that route shows an "Acceso denegado" message and the sidebar link is hidden entirely.
+
+<Note>
+  The **Usuarios** link in the sidebar is only visible to administrators. Access is determined by your `role` field or email at sign-in (see [Roles and permissions](/users/roles-permissions)).
+</Note>
+
+## Accessing the Users panel
+
+Open the sidebar and click **Usuarios**. The panel loads your user list by calling `GET /Usuarios` against the Laravel API. If the API is unreachable, the panel falls back to any users cached in `localStorage`.
+
+## User list view
+
+The table shows every account with its **Nombre**, **Email**, and **Rol** columns, plus **Editar** and **Eliminar** action buttons. You cannot delete or change the role of your own account while you are signed in — those controls are disabled for the row that matches your session.
+
+Use the **Refrescar lista** button at any time to re-fetch the current data from the API.
+
+## Creating a user
+
+The create form is always visible below the user list table, under the heading **Crear Usuario**. There is no button to reveal it — fill in the fields directly.
+
+<Steps>
+  <Step title="Fill in the user's details">
+    Complete each input in the **Crear Usuario** form:
+
+    | Field | Required | Notes |
+    |---|---|---|
+    | Nombre | Yes | Full name of the user |
+    | Email | Yes | Must be a valid, unique email address |
+    | Teléfono | Yes | Phone number |
+    | Contraseña | Yes | Minimum 8 characters |
+    | Rol | Yes | Select `user` (default) or `admin` from the dropdown |
+  </Step>
+  <Step title="Submit the form">
+    Click **Crear**. The panel validates the fields client-side first — if any field is missing or the password is shorter than 8 characters, a toast error appears before any request is sent.
+
+    On success, the app sends `POST /Usuarios` with the payload below and refreshes the list automatically.
+
+    ```json
+    {
+      "name": "Juan Pérez",
+      "email": "juan@example.com",
+      "phone": "555-1234",
+      "role": "user",
+      "password": "mysecurepassword"
+    }
+    ```
+
+    If the API returns a 422 validation error, the first validation message from Laravel is displayed in a toast so you can correct it.
+  </Step>
+</Steps>
+
+## Editing an existing user
+
+Click **Editar** on any row. The form below the table switches its heading to **Editar Usuario** and pre-populates with the selected user's current data.
+
+Update any fields you need to change, then click **Actualizar**. The app sends `PATCH /Usuarios/{id}` with all editable fields. The **password field is optional when editing** — if you leave it blank, the `password` key is omitted from the request entirely and the existing password remains unchanged.
+
+```json
+// Example PATCH payload when only the role is updated (password left blank)
+{
+  "name": "Juan Pérez",
+  "email": "juan@example.com",
+  "phone": "555-1234",
+  "role": "admin"
+}
+```
+
+Click **Cancelar** to discard changes and reset the form back to create mode.
+
+## Deleting a user
+
+Click **Eliminar** on the row you want to remove. The app sends `DELETE /Usuarios/{id}` and refreshes the list on success.
+
+<Warning>
+  Deletion is immediate and cannot be undone. The **Eliminar** button is disabled for your own account to prevent accidental self-deletion.
+</Warning>
+
+## Data sync with the Laravel API
+
+All create, edit, and delete operations target the REST API at:
+
+```
+https://api-ferreteria-production-b9aa.up.railway.app/api/Usuarios
+```
+
+If a network request fails (for example, when the API is temporarily unreachable), the panel falls back to `localStorage` for reads and writes so you can continue working offline. Data syncs back to the API on the next successful request.

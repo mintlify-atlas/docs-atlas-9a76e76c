@@ -1,0 +1,90 @@
+{
+  "projectType": "saas",
+  "projectName": "Ferretería La Tuerca",
+  "projectDescription": "A full-stack hardware store management system built with Next.js and React, featuring inventory control, sales tracking, purchase orders, and user administration backed by a Laravel REST API.",
+  "theme": "luma",
+  "primaryColor": "#2563EB",
+  "lightColor": "#DBEAFE",
+  "darkColor": "#1E3A8A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/dashboard",
+              "features/inventory",
+              "features/movements",
+              "features/purchases",
+              "features/sales"
+            ]
+          },
+          {
+            "group": "User Management",
+            "pages": [
+              "users/overview",
+              "users/roles-permissions"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/local-storage",
+              "configuration/environment"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Backend API",
+            "pages": [
+              "api/overview",
+              "api/usuarios"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "api/security",
+              "api/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Inventory management with stock alerts and minimum stock thresholds",
+    "Sales tracking with stock validation before completing transactions",
+    "Purchase order management with stock auto-update on completion",
+    "Stock movement history (entries and exits) with reason logging",
+    "User administration panel (admin-only) integrated with Laravel REST API",
+    "Offline/fallback mode using localStorage when API is unavailable",
+    "Role-based access control (admin vs regular user)",
+    "Responsive dashboard with mobile sidebar navigation"
+  ],
+  "publicApiSurface": [
+    "GET /api/Usuarios — List all users",
+    "POST /api/Usuarios — Create a new user",
+    "PATCH /api/Usuarios/{id} — Partially update a user",
+    "DELETE /api/Usuarios/{id} — Delete a user",
+    "LoginForm component (email/password authentication with API + localStorage fallback)",
+    "DashboardLayout component (sidebar navigation with role-based menu items)",
+    "Product interface: { id, name, category, stock, price, minStock }",
+    "Movement interface: { id, productId, productName, type, quantity, date, reason }",
+    "localStorage keys: currentUser, users, products, movements, purchases, sales"
+  ]
+}

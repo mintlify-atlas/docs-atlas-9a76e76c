@@ -1,0 +1,78 @@
+---
+title: "Roles and permissions in La Tuerca"
+description: "Understand the admin and user roles in Ferretería La Tuerca — how roles are determined, what each role can access, and how permissions are enforced."
+---
+
+Ferretería La Tuerca has two roles: **admin** and **user**. Every account has exactly one role, stored in the `role` field of the `currentUser` object in `localStorage` after sign-in. The role determines which parts of the dashboard you can see and what actions you can perform.
+
+## How the role is determined
+
+When you sign in, the app fetches your account from the API and stores it as `currentUser` in `localStorage`:
+
+```json
+{
+  "id": 1,
+  "name": "Admin",
+  "email": "admin@latuerca.com",
+  "role": "admin"
+}
+```
+
+Throughout the app, admin access is evaluated with the following check (from `dashboard-layout.tsx` and `usuarios/page.tsx`):
+
+```ts
+const isAdmin =
+  user?.role === 'admin' || user?.email === 'admin@latuerca.com'
+```
+
+You are treated as an administrator if **either** condition is true: your `role` field is `"admin"`, or your email is the hardcoded bootstrap address `admin@latuerca.com`. This fallback ensures the initial admin account always has full access even if the `role` field is missing from an older record.
+
+## The isAdmin check in the sidebar
+
+`DashboardLayout` reads `currentUser` from `localStorage` inside a `useEffect` hook (client-side only) and sets the `isAdmin` state. The **Usuarios** navigation link is rendered conditionally:
+
+```tsx
+{isAdmin && (
+  <Link href="/dashboard/usuarios">
+    Usuarios
+  </Link>
+)}
+```
+
+Regular users never see this link. If a regular user navigates directly to `/dashboard/usuarios`, the page renders an "Acceso denegado" message instead of the management panel.
+
+## Role comparison
+
+| Capability | Admin | User |
+|---|:---:|:---:|
+| View Dashboard | Yes | Yes |
+| View & manage Inventory (`/dashboard/inventario`) | Yes | Yes |
+| Record stock movements (`/dashboard/movimientos`) | Yes | Yes |
+| Create and complete purchase orders (`/dashboard/compras`) | Yes | Yes |
+| Create and complete sales (`/dashboard/ventas`) | Yes | Yes |
+| View the **Usuarios** sidebar link | Yes | No |
+| Access `/dashboard/usuarios` | Yes | No |
+| Create new user accounts | Yes | No |
+| Edit existing user accounts | Yes | No |
+| Delete user accounts | Yes | No |
+| Change another user's role | Yes | No |
+
+## Admin role
+
+Administrators have full access to every section of the dashboard, including the Users panel. As an admin you can:
+
+- **Create** accounts with any role (`user` or `admin`).
+- **Edit** any user's name, email, phone, role, or password.
+- **Delete** any user account except your own — the delete button is disabled for your own row to prevent accidental self-removal.
+
+<Note>
+  You cannot change your own role while you are signed in. The role selector is disabled for the row matching the current session's user ID or email.
+</Note>
+
+## Regular user role
+
+Regular users (`role: "user"`) can access the full operational dashboard — inventory, stock movements, purchases, and sales — but cannot manage accounts. The Users panel is hidden from their navigation and blocked at the page level.
+
+<Tip>
+  Keep your admin credentials secure. Because the app currently compares passwords on the client side using data returned by `GET /Usuarios`, anyone with access to the network traffic could inspect credentials. Consider implementing a dedicated `POST /login` endpoint on the Laravel backend that performs server-side password verification with `Hash::check()` and returns a token.
+</Tip>
